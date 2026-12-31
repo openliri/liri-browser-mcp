@@ -404,7 +404,7 @@ export function createBrowserMcpServer(options: BrowserMcpServerOptions = {}) {
     options.artifactsDir ?? process.env['BROWSER_MCP_ARTIFACTS_DIR']
   );
   const server = new McpServer(
-    { name: 'openliri-browser-mcp', version: '0.1.0' },
+    { name: 'openliri-browser-mcp', version: '0.1.1' },
     {
       capabilities: { tools: {}, resources: {}, prompts: {} },
       instructions:
@@ -484,3 +484,4 @@ if (import.meta.main) {
     process.exit(1);
   });
 }
+

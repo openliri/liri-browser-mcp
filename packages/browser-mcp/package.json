@@ -1,6 +1,6 @@
 {
   "name": "@openliri/browser-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Host-neutral Browser MCP Server (browser + browser_vision) for Playwright-driven browser automation",
   "type": "module",
   "exports": {
