@@ -3,6 +3,7 @@ export {
   createBrowserMcpServer,
   executeBrowserMcpTool,
   getBrowserMcpToolDefinitions,
+  resolveArtifactsDir,
   startBrowserMcpServer,
   type BrowserMcpServerOptions,
 } from './server';

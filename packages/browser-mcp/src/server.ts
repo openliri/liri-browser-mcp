@@ -7,7 +7,7 @@
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { Server as McpServer } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
@@ -27,6 +27,26 @@ const SESSION_ID = 'browser-mcp';
 
 export interface BrowserMcpServerOptions {
   workspaceRoot?: string;
+  /** 截图 artifact 目录；默认 <workspace>/artifacts，必须位于 workspace 内 */
+  artifactsDir?: string;
+}
+
+export function resolveArtifactsDir(
+  workspaceRoot: string,
+  configured?: string
+): string {
+  const root = resolve(workspaceRoot);
+  const raw = configured?.trim();
+  const candidate = raw
+    ? isAbsolute(raw)
+      ? resolve(raw)
+      : resolve(root, raw)
+    : resolve(root, 'artifacts');
+  const rel = relative(root, candidate);
+  if (rel.startsWith('..') || isAbsolute(rel)) {
+    throw new Error(`BROWSER_MCP_ARTIFACTS_DIR escapes workspace: ${raw}`);
+  }
+  return candidate;
 }
 
 export const BROWSER_MCP_TOOL_NAMES = ['browser', 'browser_vision'] as const;
@@ -155,11 +175,10 @@ interface DriverResultLike {
 }
 
 function saveArtifact(
-  workspaceRoot: string,
+  artifactsDir: string,
   buffer: Buffer,
   ext: string
 ): string {
-  const artifactsDir = resolve(workspaceRoot, 'artifacts');
   mkdirSync(artifactsDir, { recursive: true });
   const file = join(
     artifactsDir,
@@ -193,9 +212,19 @@ function mapFillForm(
 export async function executeBrowserMcpTool(
   name: string,
   args: Record<string, unknown>,
-  options: { workspaceRoot?: string } = {}
+  options: { workspaceRoot?: string; artifactsDir?: string } = {}
 ): Promise<CallToolResult> {
   const workspaceRoot = resolve(options.workspaceRoot ?? process.cwd());
+  let artifactsDir: string;
+  try {
+    artifactsDir = resolveArtifactsDir(workspaceRoot, options.artifactsDir);
+  } catch (error) {
+    return errorResult(
+      name,
+      error instanceof Error ? error.message : String(error),
+      'workspace_escape'
+    );
+  }
   try {
     const driver = getBrowserSessionDriver(SESSION_ID);
     let result: DriverResultLike;
@@ -275,7 +304,7 @@ export async function executeBrowserMcpTool(
 
     if (result.screenshot) {
       const ext = name === 'browser_vision' ? 'jpg' : 'png';
-      const path = saveArtifact(workspaceRoot, result.screenshot, ext);
+      const path = saveArtifact(artifactsDir, result.screenshot, ext);
       return okResult({
         ok: true,
         tool: name,
@@ -366,7 +395,14 @@ function buildBrowserPrompt(
 }
 
 export function createBrowserMcpServer(options: BrowserMcpServerOptions = {}) {
-  const workspaceRoot = options.workspaceRoot ?? process.cwd();
+  const workspaceRoot =
+    options.workspaceRoot ??
+    process.env['BROWSER_MCP_WORKSPACE_ROOT'] ??
+    process.cwd();
+  const artifactsDir = resolveArtifactsDir(
+    workspaceRoot,
+    options.artifactsDir ?? process.env['BROWSER_MCP_ARTIFACTS_DIR']
+  );
   const server = new McpServer(
     { name: 'openliri-browser-mcp', version: '0.1.0' },
     {
@@ -382,7 +418,7 @@ export function createBrowserMcpServer(options: BrowserMcpServerOptions = {}) {
     executeBrowserMcpTool(
       request.params.name,
       (request.params.arguments ?? {}) as Record<string, unknown>,
-      { workspaceRoot }
+      { workspaceRoot, artifactsDir }
     )
   );
   server.setRequestHandler(ListResourcesRequestSchema, async () => ({

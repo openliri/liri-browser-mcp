@@ -7,6 +7,7 @@ import {
   BROWSER_MCP_TOOL_NAMES,
   executeBrowserMcpTool,
   getBrowserMcpToolDefinitions,
+  resolveArtifactsDir,
 } from '@openliri/browser-mcp/server';
 
 describe('browser-mcp', () => {
@@ -45,6 +46,19 @@ describe('browser-mcp', () => {
       ) as { ok?: boolean; failureKind?: string };
       expect(payload.ok).toBe(false);
       expect(payload.failureKind).toBeTruthy();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('resolves artifacts dir inside workspace and rejects escape', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'browser-mcp-test-'));
+    try {
+      expect(resolveArtifactsDir(dir, 'shots')).toBe(join(dir, 'shots'));
+      expect(resolveArtifactsDir(dir)).toBe(join(dir, 'artifacts'));
+      expect(() => resolveArtifactsDir(dir, '../escape')).toThrow(
+        /escapes workspace/
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
